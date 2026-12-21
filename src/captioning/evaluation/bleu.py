@@ -1,8 +1,9 @@
 """Corpus BLEU score.
 
-The IEEE paper reports BLEU-4 ~24 on COCO val. ``sacrebleu`` is the de-facto
-BLEU implementation; NLTK's BLEU has idiosyncratic smoothing and would not
-reproduce the published number across machines.
+The IEEE paper's Table 1 reports an "Average BLEU score" of 27.9 and does not
+state its BLEU type, reference count or test images, so scores from this module
+can't be matched to it. ``sacrebleu`` is the de-facto BLEU implementation; NLTK's
+BLEU has idiosyncratic smoothing.
 
 ``corpus_bleu_score`` returns BLEU-4 (the default n=4 score) so existing
 callers keep working. ``corpus_bleu_breakdown`` additionally exposes BLEU-1,

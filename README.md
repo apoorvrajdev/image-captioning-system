@@ -40,7 +40,7 @@ https://github.com/user-attachments/assets/7d63c76a-019f-4616-a219-fa4043f0233c
 
 Caption Studio describes an image in one sentence. A frozen InceptionV3 network turns the photo into a grid of visual features, and a Transformer decoder writes the caption word by word, either greedily or with beam search. The architecture comes from the IEEE paper *AI Narratives: Bridging Visual Content and Linguistic Expression* and its research notebook, which this repository keeps frozen. Around it sits what it takes for other people to use and maintain that model: an installable Python package, a FastAPI service on Hugging Face Spaces, a React app on Vercel, and CI that gates every deploy.
 
-The part worth reading first is the evaluation. With beam search, the deployed checkpoint scored BLEU-4 10.4 against the paper's ~24, and the obvious move was to retrain. A pre-registered, blinded audit showed the gap came mostly from how many reference captions each image is scored against: rescored against all five COCO references, the same captions reach 25.9. The audit also found the real weakness, which is that captions are fluent but often generic. Both findings are [reported below](#what-the-evaluation-taught-me), next to a comparison with three modern captioning models that is caveated rather than ranked.
+The part worth reading first is the evaluation. With beam search, the deployed checkpoint scored BLEU-4 10.4, far below the "Average BLEU score" of 27.9 in the paper's Table 1, and the obvious move was to retrain. A pre-registered, blinded audit showed the low score came mostly from how many reference captions each image is scored against: rescored against all five COCO references, the same captions reach 25.9. That is in a similar range to the paper's figure, not a match, because the paper does not state its BLEU type, reference count or test images. The audit also found the real weakness, which is that captions are fluent but often generic. Both findings are [reported below](#what-the-evaluation-taught-me), next to a comparison with three modern captioning models that is caveated rather than ranked.
 
 ## At a glance
 
@@ -48,7 +48,7 @@ The part worth reading first is the evaluation. With beam search, the deployed c
 |---|---|
 | **Product** | React 19 app on Vercel → FastAPI on a Hugging Face Space (Docker, CPU) → one TensorFlow model loaded at startup. Upload a photo or pick an example; choose greedy or beam search, or compare both |
 | **Model** | Frozen InceptionV3 (ImageNet) → 1-layer Transformer encoder → 1-layer, 8-head Transformer decoder, 15,000-token vocabulary, trained on a 120,000-caption COCO 2017 sample. Served as `v2.0.0` from a commit-pinned, SHA-256-verified Hugging Face Hub revision |
-| **Caption quality** | CIDEr **0.789** greedy / **0.826** beam on 500 held-out COCO images with ~1.46 references each. BLEU-4 **25.9** when the beam captions are rescored against all 5 COCO references. A blinded review found 3 of 30 captions image-specific and correct |
+| **Caption quality** | CIDEr **0.789** greedy / **0.826** beam on 500 held-out COCO images with ~1.46 references each. BLEU-4 **25.9** when the beam captions are rescored against all 5 COCO references. A blinded review, labelled by an AI assistant and not checked by a person, found 3 of 30 captions image-specific and correct |
 | **Live latency** | About 0.8–1.0 s (greedy) and 1.4–1.5 s (beam) of model inference per caption on the Space's CPU, about 3 s end to end including the upload. A handful of live requests, not a load test |
 | **Software checks** | 563 pytest tests and 27 Playwright browser tests, plus ruff, mypy, a 4-stage notebook parity audit, a SHA-256 notebook freeze, and dependency and secret scans. All of them block CI |
 | **Delivery** | A green push to `main` rebuilds the Space only if the image changed. A deploy passes only after the health check and one real caption from the live model |
@@ -158,16 +158,16 @@ Neither decoder wins every image. Beam search matches the reference wording on t
 
 **Before retraining a model to close a gap, check whether the gap is real.**
 
-The beam checkpoint's BLEU-4 of 10.39 looked about 14 points behind the ~24 the paper reports. Instead of spending GPU hours on a retrain, I ran a pre-registered, blinded audit ([`EVAL_METHODOLOGY.md`](docs/EVAL_METHODOLOGY.md) §§ 1–7). The hypotheses and decision thresholds were committed before any result, and the qualitative review was judged before the BLEU result was unblinded.
+The beam checkpoint's BLEU-4 of 10.39 looked far behind the paper, whose Table 1 reports an "Average BLEU score" of 27.9. Instead of spending GPU hours on a retrain, I ran a pre-registered, blinded audit ([`EVAL_METHODOLOGY.md`](docs/EVAL_METHODOLOGY.md) §§ 1–7). The hypotheses and decision thresholds were committed before any result, and the qualitative review was judged before the BLEU result was unblinded. This ordering was the intended procedure; the git history cannot verify it.
 
 | The same 500 beam captions, scored against | References per image | BLEU-4 |
 |---|---|---|
 | The references stored with the slice | ~1.46 | 10.39 |
 | All COCO references for those images | 5 | **25.91** |
 
-BLEU credits an n-gram that matches *any* reference, so the reference count alone moved the headline number by 15 points. Scored on the paper's footing, the checkpoint lands in the same range as the paper. That is **methodology parity, not a claim of beating the paper**. The audit also measured a smaller effect from BLEU smoothing and aggregation: NLTK's variants score the same captions 22.2–23.8 ([`metrics_5ref.json`](results/stabilized-beam-w4-lp07-rp12/metrics_5ref.json)).
+BLEU credits an n-gram that matches *any* reference, so the reference count alone moved the headline number by 15 points. With five references the checkpoint lands in a similar range to the paper's 27.9. That is **not a match, and not a claim of beating the paper**: the paper does not state its BLEU type, reference count or test images. The audit also measured a smaller effect from BLEU smoothing and aggregation: NLTK's variants score the same captions 22.2–23.8 ([`metrics_5ref.json`](results/stabilized-beam-w4-lp07-rp12/metrics_5ref.json)).
 
-The blinded review of 30 beam captions found the real weakness:
+The blinded review of 30 beam captions found the real weakness. An AI assistant labelled the captions under a blinded, pre-set rubric, and the labels were not checked by a person:
 
 | Category | Captions |
 |---|---|
@@ -176,7 +176,7 @@ The blinded review of 30 beam captions found the real weakness:
 | Partly correct: a count, colour, action or secondary object wrong | 15 |
 | Incorrect | 1 |
 
-Captions are fluent and usually on topic, but mostly generic. With 30 samples, each proportion is uncertain by up to about ±18 percentage points. The verdict was **reframe, do not retrain** ([`verdict.md`](results/stabilized-beam-w4-lp07-rp12/verdict.md)): the BLEU gap was mostly the evaluation setup, and specificity is limited by the frozen ImageNet encoder, which the original training recipe would not change. Retraining on the paper's recipe stays on the [roadmap](#roadmap) as an experiment, not a fix.
+Captions are fluent and usually on topic, but mostly generic. With 30 samples, each proportion is uncertain by up to about ±18 percentage points. The verdict was **reframe, do not retrain** ([`verdict.md`](results/stabilized-beam-w4-lp07-rp12/verdict.md)): the low BLEU came mostly from the evaluation setup, and specificity is limited by the frozen ImageNet encoder, which the original training recipe would not change. Retraining on the paper's recipe stays on the [roadmap](#roadmap) as an experiment, not a fix.
 
 ### Comparison with BLIP, ViT-GPT2 and GIT
 

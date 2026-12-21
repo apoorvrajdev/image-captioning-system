@@ -11,7 +11,8 @@ This repository is the engineering home of an IEEE-published image-captioning
 research project. The published artefact is a single Jupyter notebook
 ([`notebooks/01_ieee_inceptionv3_transformer.ipynb`](../notebooks/01_ieee_inceptionv3_transformer.ipynb))
 implementing **InceptionV3 (frozen) + custom Keras Transformer decoder**
-trained on **COCO 2017**, reporting **BLEU ~24**.
+trained on **COCO 2017**. The paper's Table 1 reports an "Average BLEU score" of
+**27.9**; it does not state its BLEU type, reference count or test images.
 
 **Goal**: convert the repo into a recruiter-grade, production-style
 multimodal AI platform with a live free-tier demo, while **preserving the

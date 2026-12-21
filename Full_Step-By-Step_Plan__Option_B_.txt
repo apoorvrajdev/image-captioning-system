@@ -8,7 +8,8 @@ unnecessary)
 OUTCOME (gate complete): verdict = REFRAME, do not retrain — Stage 1 deferred to optional ablation. See results/stabilized-beam-w4-lp07-rp12/verdict.md.
 
 Purpose: before spending 3.5 GPU-hours retraining, test whether the apparent
-gap to the IEEE BLEU-4 ~24 baseline is an evaluation-methodology artefact
+gap to the IEEE paper (Table 1: "Average BLEU score" 27.9; BLEU type, reference
+count and test images not stated) is an evaluation-methodology artefact
 rather than a genuine quality deficit. Two pre-registered, falsifiable tests:
 
   Part A (BLEU)         — rescore the EXISTING v2.0.0 predictions against all 5

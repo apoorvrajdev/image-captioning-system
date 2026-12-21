@@ -1,12 +1,15 @@
 # Evaluation-Methodology Audit — Pre-Registered, Blinded BLEU Investigation
 
-> **TL;DR.** The deployed checkpoint appeared to underperform the IEEE baseline
-> by ~14 BLEU-4 points (10.4 vs ~24). Rather than spend GPU hours retraining, I
+> **TL;DR.** The deployed checkpoint appeared to underperform the IEEE paper
+> (BLEU-4 10.4, against an "Average BLEU score" of 27.9 in the paper's Table 1).
+> Rather than spend GPU hours retraining, I
 > ran a **pre-registered, blinded** evaluation audit. It found that **most of the
 > apparent gap was an evaluation-methodology artefact — reference count — not a
 > model deficit**: the *same* predictions score **25.9 BLEU-4** against COCO's
-> full 5-reference set. A separate blinded qualitative review showed the model's
-> real remaining weakness is **caption specificity**, which is architectural.
+> full 5-reference set. That is in a similar range to the paper's figure, not a
+> match: the paper does not state its BLEU type, reference count or test images.
+> A separate blinded qualitative review, labelled by an AI assistant and not
+> checked by a person, showed the model's real remaining weakness is **caption specificity**, which is architectural.
 > Verdict: **reframe, do not retrain.**
 
 This document is the methods write-up for the Stage 0 gate. All artefacts and
@@ -18,8 +21,15 @@ the pre-registration are committed under
 ## 1. The question
 
 The stabilized v2.0.0 checkpoint reports corpus **BLEU-4 = 10.39** (beam) on the
-project's evaluation slice, against the IEEE paper's reported **~24**. The naive
-reading is "the model is ~14 BLEU points worse than the paper, so retrain."
+project's evaluation slice. The IEEE paper's Table 1 reports an "Average BLEU
+score" of **27.9** and does not state its BLEU type, reference count or test
+images. The naive reading is "the model is much worse than the paper, so retrain."
+
+> **Correction (2026-12-21).** This audit was planned against a paper baseline of
+> "~24", and earlier versions of this document repeated it. The paper does not
+> report that figure. The dated audit records (`verdict.md` and the docstring of
+> `scripts/rescore_nltk_bleu.py`) keep the original wording. The decision bands and
+> all measured scores are unchanged.
 
 Before acting on that, one question had to be answered honestly: **is the gap a
 model-quality deficit, or an evaluation-methodology artefact?** A raw BLEU delta
@@ -36,10 +46,11 @@ myself:
   and rubric **verbatim in the script docstrings**, and those scripts were
   **committed before any result was produced**. Thresholds cannot be tuned
   post-hoc to fit the answer.
-- **Blinding.** The quantitative (BLEU) and qualitative (human-judgment) tests
+- **Blinding.** The quantitative (BLEU) and qualitative (AI-labelled) tests
   run as **two independent scripts in two separate sessions**, sharing no code
   and no state. The qualitative categorisation was performed **before** the BLEU
-  result was unblinded, so the number could not bias the judgments.
+  result was unblinded, so the number could not bias the judgments. This ordering
+  was the intended procedure; the git history cannot verify it.
 
 ## 3. Part A — 5-reference BLEU rescore
 
@@ -48,8 +59,9 @@ myself:
 
 **Hypothesis (pre-registered):** reference count is the dominant remaining axis
 of the gap. The committed evaluation slice averages only **~1.46 references per
-image** (most images have a single reference), whereas the IEEE-era baseline and
-standard COCO scoring use the full **5 references per image**. BLEU credits an
+image** (most images have a single reference), whereas
+standard COCO scoring uses the full **5 references per image**. The paper does not
+state its reference count. BLEU credits an
 n-gram that matches *any* reference, so reference count alone moves the score.
 
 **Method:** re-score the *identical* beam predictions against the full COCO
@@ -73,8 +85,8 @@ reference *count* — not tokenisation.
 | **25.91** | 5 (full COCO) | `metrics_5ref.json` (sacrebleu corpus) |
 
 → **Band = DOMINANT.** The reference-count axis alone lifts BLEU-4 from 10.4 to
-25.9, i.e. into the IEEE baseline's range. This is **methodology parity with the
-paper's evaluation setup — not a claim of superiority over it.** The headline
+25.9, a similar range to the paper's 27.9. This is **not a match, and not a claim
+of superiority**: the paper does not state its evaluation setup. The headline
 BLEU number is dominated by how many references you score against.
 
 **Secondary (pre-registered) check:** at 5 references, NLTK smoothed
@@ -99,7 +111,8 @@ a pre-registered four-way rubric (each prediction gets exactly one label):
 - **INCORRECT** — main subject misidentified, or scene absent from all references.
 
 The 30-sample worklist (predictions + 5 references, **no metrics shown**) was
-prepared by the script; the judgments were made by hand against the rubric and
+prepared by the script. An AI assistant then labelled the 30 captions under this
+blinded, pre-set rubric; the labels were not checked by a person. They were
 written to [`categories.jsonl`](../results/stabilized-beam-w4-lp07-rp12/categories.jsonl),
 then validated and aggregated into
 [`qualitative_categorized.jsonl`](../results/stabilized-beam-w4-lp07-rp12/qualitative_categorized.jsonl).
@@ -132,21 +145,21 @@ anything else (e.g. DOMINANT with < 12/30)     → flag for human review
 
 With **band = DOMINANT** and **SPECIFIC-CORRECT = 3/30**, the catch-all branch
 fired → **flag for human review** (the rule's own worked example). The two
-signals conflict on purpose: BLEU says the checkpoint is at parity once the
-evaluation is held constant, while the qualitative review says specificity is
+signals conflict on purpose: BLEU says the checkpoint is in a similar range
+to the paper once it is scored with 5 references, while the qualitative review says specificity is
 weak.
 
 **Recorded verdict** ([`verdict.md`](../results/stabilized-beam-w4-lp07-rp12/verdict.md)):
 **REFRAME — do not run Stage 1 retraining.** Rationale:
 
-1. The retrain premise ("underperforms the paper") is **falsified** — on
-   equal-footing 5-reference evaluation the checkpoint is at ~25.9, in range.
+1. The retrain premise ("underperforms the paper") is **not supported** — with
+   5 references the checkpoint is at ~25.9, in a similar range to the paper's 27.9.
 2. The real weakness (specificity) is an **architectural** limit of the frozen
    InceptionV3 encoder; re-running the original training recipe under the same
    architecture would not fix it. That is a **Phase 3** concern (modern vision
    backbones).
-3. The honest methodology finding is a stronger result than chasing a
-   non-existent gap.
+3. The honest methodology finding is a stronger result than chasing
+   that gap.
 
 The originally-planned retrain (Option B / Stage 1) is **not deleted** — it is
 **deferred to an optional, decoupled ablation**: *would the original recipe
@@ -172,7 +185,7 @@ Everything is committed and reproducible:
 - **Reported BLEU is an evaluation artefact as much as a model property.**
   Reference count, tokenisation, and smoothing each move it by points; a raw
   BLEU delta across setups is not a model-quality verdict.
-- **Metric parity ≠ caption quality.** Holding methodology constant closed the
+- **Metric parity ≠ caption quality.** Holding methodology constant narrowed the
   BLEU gap but surfaced specificity as the genuine, separable weakness — which
   the qualitative review was designed to catch.
 - **Pre-registration + blinding are cheap insurance** against fitting the

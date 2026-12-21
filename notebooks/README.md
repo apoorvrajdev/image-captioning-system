@@ -10,8 +10,9 @@ the project lifecycle, and the rules are different for each one.
 This notebook is the **canonical research artefact** behind the IEEE
 publication [*AI Narratives: Bridging Visual Content and Linguistic
 Expression*](https://ieeexplore.ieee.org/document/10675203). It contains the
-exact training pipeline, hyperparameters, and inference code used to produce
-the BLEU ~24 score reported in the paper.
+exact training pipeline, hyperparameters, and inference code behind the paper.
+The paper's Table 1 reports an "Average BLEU score" of 27.9 and does not state its
+BLEU type, reference count or test images. The notebook has no BLEU code.
 
 ### Why is it frozen?
 
